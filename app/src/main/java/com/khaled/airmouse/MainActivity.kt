@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val udpExecutor = Executors.newSingleThreadExecutor()
+    private var pingThread: Thread? = null
 
     private var udpSocket: DatagramSocket? = null
     private var targetHost: String = ""
@@ -789,7 +790,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         isConnected = false
         updateStatus("بانتظار الكمبيوتر ($host)", false)
 
-        udpExecutor.execute {
+        pingThread = Thread {
             try {
                 val sock = DatagramSocket()
                 sock.soTimeout = 1500
@@ -816,7 +817,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             } catch (e: Exception) {
                 mainHandler.post { updateStatus("فشل الاتصال: ${e.localizedMessage}", false) }
             }
-        }
+        }.apply { isDaemon = true; start() }
     }
 
     private fun disconnectUdp() {
@@ -824,6 +825,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         isConnected = false
         try { udpSocket?.close() } catch (_: Exception) {}
         udpSocket = null
+        pingThread = null
     }
 
     private fun sendUdp(json: JSONObject) {
